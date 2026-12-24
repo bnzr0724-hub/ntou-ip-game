@@ -1,0 +1,1729 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NTOU // 智財除錯檔案：大學生日常踩雷 RPG</title>
+  <!-- Google Fonts: Noto Sans TC + JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans TC"', 'system-ui', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            obsidian: '#090d12',
+            panel: '#0f151d',
+            panelLight: '#141c27',
+            emeraldTerm: '#10b981',
+            emeraldGlow: '#34d399',
+            amberTerm: '#f59e0b',
+            amberGlow: '#fbbf24',
+            crimsonTerm: '#f43f5e',
+            cyanTerm: '#38bdf8',
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: #090d12;
+      color: #e5edf5;
+      font-family: 'Noto Sans TC', system-ui, sans-serif;
+      overflow-x: hidden;
+      min-height: 100vh;
+    }
+
+    /* Subtle gridlines + delicate CRT scanline texture */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background-image:
+        linear-gradient(to right, rgba(56, 189, 248, 0.035) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(56, 189, 248, 0.035) 1px, transparent 1px);
+      background-size: 36px 36px;
+      z-index: 0;
+    }
+
+    body::after {
+      content: '';
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background: repeating-linear-gradient(
+        to bottom,
+        rgba(255, 255, 255, 0.015) 0px,
+        rgba(255, 255, 255, 0.015) 1px,
+        transparent 1px,
+        transparent 3px
+      );
+      z-index: 1;
+    }
+
+    #app {
+      position: relative;
+      z-index: 2;
+    }
+
+    /* Terminal cursor blink */
+    @keyframes blink {
+      0%, 49% { opacity: 1; }
+      50%, 100% { opacity: 0; }
+    }
+    .cursor-blink {
+      animation: blink 1.1s infinite;
+    }
+
+    /* Rubber stamp slam animation */
+    @keyframes stampSlam {
+      0% {
+        transform: translate(-50%, -50%) scale(2.8) rotate(-18deg);
+        opacity: 0;
+      }
+      55% {
+        transform: translate(-50%, -50%) scale(0.92) rotate(-12deg);
+        opacity: 1;
+      }
+      75% {
+        transform: translate(-50%, -50%) scale(1.04) rotate(-14deg);
+        opacity: 1;
+      }
+      100% {
+        transform: translate(-50%, -50%) scale(1) rotate(-12deg);
+        opacity: 0.96;
+      }
+    }
+    .stamp-slam {
+      animation: stampSlam 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Subtle screen shake on trap */
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      18% { transform: translateX(-6px); }
+      36% { transform: translateX(6px); }
+      54% { transform: translateX(-4px); }
+      72% { transform: translateX(4px); }
+      90% { transform: translateX(-2px); }
+    }
+    .shake {
+      animation: shake 0.38s ease-in-out;
+    }
+
+    /* Fade slide up */
+    @keyframes fadeSlideUp {
+      from {
+        opacity: 0;
+        transform: translateY(10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    .fade-slide-up {
+      animation: fadeSlideUp 0.28s ease-out forwards;
+    }
+
+    /* Floating fine deduction toast */
+    @keyframes floatUpFade {
+      0% {
+        opacity: 0;
+        transform: translateY(6px) scale(0.95);
+      }
+      20% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+      80% {
+        opacity: 1;
+        transform: translateY(-20px) scale(1);
+      }
+      100% {
+        opacity: 0;
+        transform: translateY(-34px) scale(0.96);
+      }
+    }
+    .floating-fine {
+      animation: floatUpFade 1.45s ease-out forwards;
+    }
+
+    /* Suspect line hover cursor */
+    .suspect-line {
+      cursor: zoom-in;
+      transition: all 0.18s ease;
+    }
+    .suspect-line:hover:not(:disabled) {
+      border-color: rgba(251, 191, 36, 0.75);
+      background-color: rgba(245, 158, 11, 0.08);
+      transform: translateX(4px);
+    }
+
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #090d12;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #233042;
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #334660;
+    }
+
+    .glass-card {
+      background: linear-gradient(180deg, rgba(19, 26, 36, 0.94) 0%, rgba(13, 18, 26, 0.96) 100%);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+
+    .glow-emerald {
+      box-shadow: 0 0 24px rgba(16, 185, 129, 0.25);
+    }
+    .glow-emerald:hover {
+      box-shadow: 0 0 32px rgba(52, 211, 153, 0.4);
+    }
+    .pulse-red {
+      animation: pulseRed 1.4s infinite;
+    }
+    @keyframes pulseRed {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.45); }
+      50% { box-shadow: 0 0 0 8px rgba(244, 63, 94, 0); }
+    }
+  </style>
+</head>
+<body>
+  <div id="app" class="min-h-screen flex flex-col items-center justify-center px-3 py-3 sm:px-5 sm:py-4">
+
+    <!-- Main 16:9 Centered Container -->
+    <div class="w-full max-w-[1180px] flex flex-col gap-3">
+
+      <!-- Persistent Top HUD (shown during quiz & results, minimal header on start) -->
+      <header id="hud-bar" class="hidden glass-card rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+        <!-- Left: Brand & Q Counter -->
+        <div class="flex items-center gap-3">
+          <button onclick="goHome()" title="返回首頁" class="flex items-center gap-2 text-left group">
+            <span class="w-2.5 h-2.5 rounded-full bg-emeraldTerm shadow-[0_0_10px_#10b981]"></span>
+            <span class="font-mono text-xs sm:text-sm font-bold tracking-wider text-cyanTerm group-hover:text-emeraldGlow transition">DELE_IP://AUDIT_v2.6</span>
+          </button>
+          <span class="text-slate-600 font-mono text-xs">|</span>
+          <span id="hud-q-counter" class="font-mono text-xs sm:text-sm font-bold text-slate-200 bg-slate-800/80 border border-slate-700 px-2.5 py-0.5 rounded-md">Q01/10</span>
+        </div>
+
+        <!-- Center: Semester Progress Nodes -->
+        <div class="hidden lg:flex items-center gap-1.5 flex-1 justify-center max-w-[390px] px-2">
+          <div id="stage-nodes" class="w-full flex items-center justify-between relative">
+            <div class="absolute left-0 right-0 top-1/2 -translate-y-1/2 h-[2px] bg-slate-800 z-0"></div>
+            <div id="stage-progress-line" class="absolute left-0 top-1/2 -translate-y-1/2 h-[2px] bg-emeraldTerm transition-all duration-300 z-0" style="width:0%"></div>
+          </div>
+        </div>
+
+        <!-- Right: Wallet, Shield HP, Combo, File Modal, Sound -->
+        <div class="flex items-center gap-2 sm:gap-2.5 flex-wrap justify-end">
+          <!-- Wallet -->
+          <div class="relative flex items-center gap-1.5 bg-slate-900/90 border border-slate-700/80 rounded-lg px-2.5 py-1">
+            <span class="text-[11px] text-slate-400">錢包</span>
+            <span id="hud-wallet" class="font-mono text-xs sm:text-sm font-bold text-emeraldGlow tabular-nums">NT$ 100,000</span>
+            <span id="wallet-warning-badge" class="hidden text-[10px] font-bold bg-crimsonTerm/20 text-crimsonTerm border border-crimsonTerm/50 px-1.5 py-0.5 rounded">存證信函警告</span>
+            <div id="floating-fine-anchor" class="pointer-events-none absolute right-2 top-full mt-1 z-30"></div>
+          </div>
+
+          <!-- Safety HP Shield -->
+          <div id="hud-hp-box" class="flex items-center gap-1.5 bg-slate-900/90 border border-slate-700/80 rounded-lg px-2.5 py-1">
+            <span class="text-[11px] text-slate-400">護盾</span>
+            <div class="w-14 sm:w-16 h-2 bg-slate-800 rounded-full overflow-hidden">
+              <div id="hud-hp-bar" class="h-full bg-emeraldTerm transition-all duration-300 rounded-full" style="width:100%"></div>
+            </div>
+            <span id="hud-hp-text" class="font-mono text-xs font-bold text-emeraldGlow tabular-nums w-9 text-right">100%</span>
+          </div>
+
+          <!-- Combo Badge -->
+          <div id="hud-combo" class="hidden items-center gap-1 bg-amberTerm/15 border border-amberTerm/60 text-amberGlow rounded-lg px-2 py-1 font-mono text-xs font-bold">
+            <span>🔥</span>
+            <span id="hud-combo-val">x2</span>
+          </div>
+
+          <!-- FILE_00 Modal Button -->
+          <button onclick="openModal('intro')" class="font-mono text-[11px] sm:text-xs font-medium bg-slate-800/80 hover:bg-slate-700/90 text-slate-200 border border-slate-600/70 rounded-lg px-2.5 py-1 transition">
+            [FILE_00]
+          </button>
+
+          <!-- Sound Toggle -->
+          <button id="sound-toggle-btn" onclick="toggleSound()" class="font-sans text-[11px] sm:text-xs font-medium bg-slate-800/80 hover:bg-slate-700/90 text-slate-200 border border-slate-600/70 rounded-lg px-2.5 py-1 transition">
+            🔊 音效
+          </button>
+        </div>
+      </header>
+
+      <!-- Mobile/Compact Progress Bar (below lg) -->
+      <div id="mobile-progress-wrap" class="hidden lg:hidden w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+        <div id="mobile-progress-bar" class="h-full bg-emeraldTerm transition-all duration-300" style="width:0%"></div>
+      </div>
+
+      <!-- SCREEN 1: START SCREEN -->
+      <section id="start-screen" class="glass-card rounded-2xl p-6 sm:p-8 lg:p-10 fade-slide-up">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+          <!-- Left Hero Column -->
+          <div class="lg:col-span-7 flex flex-col gap-5">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div class="inline-flex items-center gap-2 font-mono text-xs font-bold tracking-widest text-emeraldGlow bg-emeraldTerm/10 border border-emeraldTerm/35 rounded-full px-3 py-1">
+                <span class="w-2 h-2 rounded-full bg-emeraldGlow animate-pulse"></span>
+                // SYSTEM STATUS: ONLINE
+              </div>
+              <button onclick="toggleSound()" class="sound-mirror-btn font-sans text-xs bg-slate-800/80 hover:bg-slate-700 text-slate-200 border border-slate-600/60 rounded-lg px-3 py-1 transition">
+                🔊 音效
+              </button>
+            </div>
+
+            <div class="space-y-2">
+              <div class="font-mono text-xs sm:text-sm text-cyanTerm tracking-wider">NTOU // 智慧財產權法概論(民主) 期末互動測驗遊戲</div>
+              <h1 class="text-4xl sm:text-5xl lg:text-6xl font-black tracking-tight text-white leading-tight">
+                智財除錯檔案
+              </h1>
+              <div class="text-xl sm:text-2xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-amberGlow to-emeraldGlow">
+                大學生日常踩雷 RPG
+              </div>
+            </div>
+
+            <p class="text-sm sm:text-base text-slate-300 leading-relaxed max-w-[58ch]">
+              帶你走過一學期的大學日常——翻唱、寫程式、拍限動、談戀愛到期末報告。你手上有 <span class="font-mono font-bold text-emeraldGlow">NT$100,000</span> 法律安全金，踩錯一題就罰錢扣血，看你能不能全身而退！
+            </p>
+
+            <div class="flex flex-col sm:flex-row gap-3 pt-1">
+              <button onclick="startGame(10)" class="glow-emerald bg-emeraldTerm hover:bg-emeraldGlow text-slate-950 font-black text-sm sm:text-base px-6 py-3.5 rounded-xl transition flex items-center justify-center gap-2">
+                <span>▶</span>
+                <span>開始闖關（10 題精選｜約 3–5 分鐘）</span>
+              </button>
+              <button onclick="startGame(18)" class="bg-slate-900/80 hover:bg-slate-800 text-slate-100 border border-slate-600 hover:border-cyanTerm/70 font-bold text-sm sm:text-base px-5 py-3.5 rounded-xl transition flex items-center justify-center gap-2">
+                <span>完整檔案挑戰（18 題全收錄）</span>
+              </button>
+            </div>
+
+            <div>
+              <button onclick="openModal('intro')" class="text-xs sm:text-sm text-slate-400 hover:text-amberGlow font-mono underline underline-offset-4 transition">
+                [ 查看遊戲說明與課後短感 ]
+              </button>
+            </div>
+          </div>
+
+          <!-- Right Dossier Column -->
+          <div class="lg:col-span-5">
+            <div class="bg-[#0b1017] border border-slate-700/80 rounded-xl p-5 font-mono text-xs sm:text-sm shadow-inner space-y-4">
+              <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
+                <div class="flex items-center gap-1.5">
+                  <span class="w-2.5 h-2.5 rounded-full bg-crimsonTerm/80"></span>
+                  <span class="w-2.5 h-2.5 rounded-full bg-amberTerm/80"></span>
+                  <span class="w-2.5 h-2.5 rounded-full bg-emeraldTerm/80"></span>
+                </div>
+                <span class="text-cyanTerm font-bold">CASE_PROFILE.json</span>
+              </div>
+
+              <div class="space-y-2.5 text-slate-300 font-sans text-sm">
+                <div class="flex justify-between gap-3 border-b border-slate-800/70 pb-1.5">
+                  <span class="text-slate-500 font-mono text-xs shrink-0">課程</span>
+                  <span class="text-right font-medium text-slate-100">智慧財產權法概論(民主)</span>
+                </div>
+                <div class="flex justify-between gap-3 border-b border-slate-800/70 pb-1.5">
+                  <span class="text-slate-500 font-mono text-xs shrink-0">授課教師</span>
+                  <span class="text-right font-medium text-slate-100">高樹人 老師</span>
+                </div>
+                <div class="flex justify-between gap-3 border-b border-slate-800/70 pb-1.5">
+                  <span class="text-slate-500 font-mono text-xs shrink-0">製作者</span>
+                  <span class="text-right font-medium text-slate-100">國立臺灣海洋大學 電機系 張光信</span>
+                </div>
+                <div class="flex justify-between gap-3 border-b border-slate-800/70 pb-1.5">
+                  <span class="text-slate-500 font-mono text-xs shrink-0">起始資源</span>
+                  <span class="text-right font-mono text-xs sm:text-sm">
+                    <span class="text-emeraldGlow font-bold">NT$100,000</span>
+                    <span class="text-slate-600 mx-1">/</span>
+                    <span class="text-cyanTerm font-bold">護盾 100%</span>
+                  </span>
+                </div>
+              </div>
+
+              <div class="space-y-2 pt-1">
+                <div class="text-[11px] font-mono text-slate-500 uppercase tracking-wider">四大互動模式預覽</div>
+                <div class="grid grid-cols-2 gap-2 font-sans text-xs">
+                  <div class="bg-slate-900/90 border border-slate-700/70 rounded-lg px-2.5 py-2 text-slate-200 flex items-center gap-1.5">
+                    <span>⚡</span><span>快速判案</span>
+                  </div>
+                  <div class="bg-slate-900/90 border border-slate-700/70 rounded-lg px-2.5 py-2 text-slate-200 flex items-center gap-1.5">
+                    <span>🎯</span><span>日常抉擇</span>
+                  </div>
+                  <div class="bg-slate-900/90 border border-slate-700/70 rounded-lg px-2.5 py-2 text-slate-200 flex items-center gap-1.5">
+                    <span>🔍</span><span>找碴點破綻</span>
+                  </div>
+                  <div class="bg-slate-900/90 border border-slate-700/70 rounded-lg px-2.5 py-2 text-slate-200 flex items-center gap-1.5">
+                    <span>⚖</span><span>雙選對照</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="pt-2 border-t border-slate-800 text-xs font-mono text-emeraldGlow">
+                &gt; awaiting_user_input<span class="cursor-blink">_</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SCREEN 2: QUIZ GAMEPLAY SCREEN -->
+      <main id="quiz-screen" class="hidden glass-card rounded-2xl p-4 sm:p-6 relative overflow-hidden">
+        <!-- Rubber Stamp Overlay (for BINARY_JUDGE) -->
+        <div id="stamp-overlay" class="hidden pointer-events-none absolute top-[38%] left-1/2 z-40">
+          <div id="stamp-text" class="border-[5px] rounded-xl px-6 py-2 font-black font-mono text-3xl sm:text-5xl tracking-widest uppercase shadow-2xl">
+            SAFE 合法
+          </div>
+        </div>
+
+        <!-- Question Header Metadata -->
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div class="flex flex-wrap items-center gap-2">
+            <span id="q-stage-badge" class="font-mono text-[11px] font-bold bg-cyanTerm/15 text-cyanTerm border border-cyanTerm/40 rounded-md px-2.5 py-0.5">開學日常</span>
+            <span id="q-mode-badge" class="font-mono text-[11px] font-bold bg-amberTerm/15 text-amberGlow border border-amberTerm/40 rounded-md px-2.5 py-0.5">[BINARY_JUDGE // 快速判案]</span>
+            <span id="q-note-badge" class="hidden font-mono text-[11px] font-bold bg-emeraldTerm/15 text-emeraldGlow border border-emeraldTerm/40 rounded-md px-2 py-0.5">課堂筆記連結</span>
+          </div>
+          <div id="q-fine-hint" class="font-mono text-xs text-crimsonTerm/90 bg-crimsonTerm/10 border border-crimsonTerm/30 rounded-md px-2.5 py-0.5">
+            風險罰金：NT$ 15,000
+          </div>
+        </div>
+
+        <!-- Question Prompt -->
+        <h2 id="q-prompt" class="text-lg sm:text-xl font-bold text-white leading-relaxed mb-4">
+          載入題目中...
+        </h2>
+
+        <!-- Dynamic Interactive Area -->
+        <div id="q-interaction-area" class="fade-slide-up"></div>
+
+        <!-- Keyboard Hint Bar (hidden after answer) -->
+        <div id="q-kbd-hint" class="mt-3 text-[11px] font-mono text-slate-500 flex items-center justify-between gap-2 flex-wrap">
+          <span id="q-kbd-text">快捷鍵：A / 1 合法過關 ｜ D / 2 侵權踩雷</span>
+          <span class="text-slate-600">FILE_ID: <span id="q-id-label">Q1</span></span>
+        </div>
+
+        <!-- Verdict Feedback Drawer (Slides up inside card after answering) -->
+        <div id="feedback-drawer" class="hidden mt-4 rounded-xl border p-4 sm:p-5 fade-slide-up">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+            <div id="fb-header" class="font-black text-base sm:text-lg flex items-center gap-2"></div>
+            <div id="fb-tags" class="flex flex-wrap gap-1.5"></div>
+          </div>
+
+          <p id="fb-quip" class="text-sm sm:text-base font-bold text-amberGlow mb-1.5"></p>
+          <p id="fb-explain" class="text-xs sm:text-sm text-slate-200 leading-relaxed mb-3"></p>
+
+          <!-- Optional Note Egg -->
+          <div id="fb-note-egg" class="hidden mb-3.5 bg-amberTerm/10 border border-amberTerm/40 rounded-lg px-3.5 py-2 text-xs sm:text-sm text-amber-100 flex items-start gap-2">
+            <span class="shrink-0">📝</span>
+            <div><span class="font-bold text-amberGlow">課堂筆記對照：</span><span id="fb-note-text"></span></div>
+          </div>
+
+          <div class="flex justify-end">
+            <button id="next-btn" onclick="nextQuestion()" class="glow-emerald bg-emeraldTerm hover:bg-emeraldGlow text-slate-950 font-black text-sm px-6 py-2.5 rounded-xl transition flex items-center gap-2">
+              <span id="next-btn-label">下一題 [Enter]</span>
+              <span>→</span>
+            </button>
+          </div>
+        </div>
+      </main>
+
+      <!-- SCREEN 3: RESULTS DOSSIER SCREEN -->
+      <section id="result-screen" class="hidden glass-card rounded-2xl p-5 sm:p-7 fade-slide-up space-y-5">
+        <!-- Top Banner -->
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800 pb-4">
+          <div class="space-y-1">
+            <div class="font-mono text-xs text-cyanTerm tracking-wider">// FINAL_AUDIT_REPORT.json</div>
+            <h2 id="res-title" class="text-2xl sm:text-3xl font-black text-white">S 級｜智財局特聘顧問</h2>
+            <p id="res-subtitle" class="text-sm text-slate-300">連律師朋友遇到爭議都先敲你問</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="startGame(currentModeCount)" class="glow-emerald bg-emeraldTerm hover:bg-emeraldGlow text-slate-950 font-black text-xs sm:text-sm px-4 py-2.5 rounded-xl transition">
+              再玩一輪（隨機抽新題）
+            </button>
+            <button onclick="copyScoreSummary()" class="bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-600 font-bold text-xs sm:text-sm px-4 py-2.5 rounded-xl transition">
+              複製本局戰績
+            </button>
+            <button onclick="goHome()" class="bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700 font-bold text-xs sm:text-sm px-4 py-2.5 rounded-xl transition">
+              返回首頁
+            </button>
+          </div>
+        </div>
+
+        <!-- 4 Metric Boxes -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div class="bg-slate-900/90 border border-slate-700/70 rounded-xl p-3.5">
+            <div class="text-xs text-slate-400 font-mono mb-1">答對題數 / 正確率</div>
+            <div id="res-accuracy" class="font-mono text-xl sm:text-2xl font-bold text-emeraldGlow">9 / 10 (90%)</div>
+          </div>
+          <div class="bg-slate-900/90 border border-slate-700/70 rounded-xl p-3.5">
+            <div class="text-xs text-slate-400 font-mono mb-1">剩餘錢包</div>
+            <div id="res-wallet" class="font-mono text-xl sm:text-2xl font-bold text-cyanTerm">NT$ 85,000</div>
+          </div>
+          <div class="bg-slate-900/90 border border-slate-700/70 rounded-xl p-3.5">
+            <div class="text-xs text-slate-400 font-mono mb-1">最高連對 Combo</div>
+            <div id="res-combo" class="font-mono text-xl sm:text-2xl font-bold text-amberGlow">x5</div>
+          </div>
+          <div class="bg-slate-900/90 border border-slate-700/70 rounded-xl p-3.5">
+            <div class="text-xs text-slate-400 font-mono mb-1">完成時間</div>
+            <div id="res-time" class="font-mono text-xl sm:text-2xl font-bold text-slate-100">03:18</div>
+          </div>
+        </div>
+
+        <!-- Reflection + Review Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <!-- Reflection Card -->
+          <div class="lg:col-span-4 bg-[#0b1017] border border-slate-700/70 rounded-xl p-4 flex flex-col justify-between gap-3">
+            <div class="space-y-2">
+              <div class="font-mono text-xs font-bold text-amberGlow flex items-center gap-1.5">
+                <span>📝</span><span>製作者課後短感</span>
+              </div>
+              <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                這學期上完高樹人老師的《智慧財產權法概論(民主)》，最大的震撼其實不是背了多少法條，而是發現自己以前腦袋裡裝了超多「以為沒事」的迷思。像是我手機筆記裡還留著一句「著作人格權沒有五十年期限（？」，查證後才搞清楚原來著作財產權跟人格權是兩回事；以前也以為改夠多或寫「純屬分享無營利」就安全，結果完全不是這樣。
+              </p>
+              <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                身為海大電機系學生，平常畫電路圖、寫程式、彈吉他翻唱，其實隨時都站在法律邊界旁邊。所以我把課堂講義、筆記與日常迷思做成這個終端機踩雷小遊戲，希望讓大家邊玩邊除錯！
+              </p>
+            </div>
+            <div class="pt-2 border-t border-slate-800 text-[11px] font-mono text-slate-500">
+              國立臺灣海洋大學 電機系 張光信
+            </div>
+          </div>
+
+          <!-- Review List -->
+          <div class="lg:col-span-8 bg-[#0b1017] border border-slate-700/70 rounded-xl p-4 flex flex-col gap-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="font-mono text-xs font-bold text-cyanTerm">本局勘驗與錯題回顧</div>
+              <div class="flex gap-1.5 text-xs">
+                <button data-filter="all" onclick="setReviewFilter('all')" class="review-tab bg-cyanTerm/20 text-cyanTerm border border-cyanTerm/50 px-2.5 py-1 rounded-md font-medium">全部紀錄</button>
+                <button data-filter="wrong" onclick="setReviewFilter('wrong')" class="review-tab bg-slate-800 text-slate-300 border border-slate-700 px-2.5 py-1 rounded-md font-medium">只看踩雷錯題</button>
+                <button data-filter="note" onclick="setReviewFilter('note')" class="review-tab bg-slate-800 text-slate-300 border border-slate-700 px-2.5 py-1 rounded-md font-medium">有課堂筆記彩蛋</button>
+              </div>
+            </div>
+            <div id="review-list" class="max-h-[300px] overflow-y-auto space-y-2.5 pr-1"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Subtle Footer -->
+      <footer class="text-center text-[11px] font-mono text-slate-500 px-2">
+        課程「智慧財產權法概論(民主)」｜授課教師：高樹人 老師｜製作者：國立臺灣海洋大學 電機系 張光信
+      </footer>
+    </div>
+  </div>
+
+  <!-- FILE_00 Modal Overlay -->
+  <div id="file-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4" onclick="closeModalOnBackdrop(event)">
+    <div class="glass-card rounded-2xl w-full max-w-[680px] max-h-[85vh] flex flex-col overflow-hidden border border-slate-600/80 fade-slide-up">
+      <div class="flex items-center justify-between px-5 py-3.5 border-b border-slate-800 bg-[#0b1017]">
+        <div class="font-mono text-sm font-bold text-cyanTerm">FILE_00 // 遊戲說明與課後短感</div>
+        <button onclick="closeModal()" class="text-slate-400 hover:text-white font-mono text-sm px-2 py-0.5 rounded hover:bg-slate-800 transition">✕ 關閉</button>
+      </div>
+
+      <div class="flex gap-2 px-5 pt-3 border-b border-slate-800">
+        <button data-mtab="intro" onclick="switchModalTab('intro')" class="modal-tab text-xs sm:text-sm font-bold pb-2.5 px-2 border-b-2 border-emeraldTerm text-emeraldGlow transition">遊戲簡介</button>
+        <button data-mtab="reflection" onclick="switchModalTab('reflection')" class="modal-tab text-xs sm:text-sm font-bold pb-2.5 px-2 border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition">課後短感</button>
+        <button data-mtab="topics" onclick="switchModalTab('topics')" class="modal-tab text-xs sm:text-sm font-bold pb-2.5 px-2 border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition">知識清單</button>
+      </div>
+
+      <div class="p-5 overflow-y-auto text-sm text-slate-300 leading-relaxed space-y-3">
+        <div id="mtab-intro" class="space-y-3">
+          <p>
+            這份期末心得沒有做成傳統的 Word 報告，而是借鏡課堂上討論過的《<span class="text-white font-bold">dele 刪除人生</span>》與資安終端機風格，把大學生日常與智慧財產權法設計成一款可以實際操作、即時回饋的踩雷 RPG 網頁遊戲。
+          </p>
+          <ul class="space-y-2 list-disc list-inside text-slate-300">
+            <li><span class="text-emeraldGlow font-bold">平衡抽題：</span>10 題精選模式（約 3–5 分鐘）固定包含 2 題快速判案、3 題日常抉擇、3 題找碴點破綻、2 題雙選對照。</li>
+            <li><span class="text-amberGlow font-bold">資源機制：</span>起始錢包 <span class="font-mono">NT$ 100,000</span>、法治護盾 <span class="font-mono">100%</span>。答錯會扣除罰金與 15% 護盾，即使扣成負數仍可完成全部題目。</li>
+            <li><span class="text-cyanTerm font-bold">完整題庫：</span>共有 18 題，整合課堂講義投影片、手寫筆記與生活實用迷思。</li>
+          </ul>
+          <p class="text-xs font-mono text-slate-400 pt-2 border-t border-slate-800">
+            鍵盤快捷鍵：1–4 / A、D 選擇答案，Enter / Space 進入下一題，Esc 關閉視窗。
+          </p>
+        </div>
+
+        <div id="mtab-reflection" class="hidden space-y-3">
+          <p>
+            這學期上完高樹人老師的《智慧財產權法概論(民主)》，最大的震撼其實不是背了多少法條，而是發現自己以前腦袋裡裝了超多「以為沒事」的迷思。像是我手機筆記裡還留著一句「著作人格權沒有五十年期限（？」，查證後才搞清楚原來著作財產權跟人格權是兩回事；以前也以為改夠多或寫「純屬分享無營利」就安全，結果完全不是這樣。
+          </p>
+          <p>
+            身為海大電機系學生，平常不管是畫專題電路圖、寫程式參考開源專案、彈吉他翻唱，還是出門拍限動、聽老師聊《dele 刪除人生》的妨害秘密與追訴時效，其實隨時都站在法律邊界旁邊。所以我乾脆把課堂講義、筆記還有生活中容易搞混的觀念做成這個終端機踩雷小遊戲，希望讓大家在幾分鐘內用「扣錢護盾」的方式邊玩邊除錯。謝謝老師這學期用這麼生動的案例和戲劇帶我們看懂法律！
+          </p>
+          <div class="text-right font-mono text-xs text-slate-400 pt-2">—— 國立臺灣海洋大學 電機系 張光信</div>
+        </div>
+
+        <div id="mtab-topics" class="hidden">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs sm:text-sm">
+            <div class="bg-slate-900 border border-slate-700/80 rounded-lg p-3">
+              <div class="font-bold text-emeraldGlow mb-1">01. 著作分類與原創性</div>
+              <div class="text-slate-400 text-xs">圖形、錄音、戲劇舞蹈著作與 AI 生成創作性界線。</div>
+            </div>
+            <div class="bg-slate-900 border border-slate-700/80 rounded-lg p-3">
+              <div class="font-bold text-amberGlow mb-1">02. 思想 vs 表達與人格權</div>
+              <div class="text-slate-400 text-xs">Beyoncé/阪倉勝己案例、S.H.E 莫札特、《星星點燈》不當變更。</div>
+            </div>
+            <div class="bg-slate-900 border border-slate-700/80 rounded-lg p-3">
+              <div class="font-bold text-cyanTerm mb-1">03. 合理使用與常見迷思</div>
+              <div class="text-slate-400 text-xs">「改 30% 就安全」、純屬分享無營利、公開場合肖像權界線。</div>
+            </div>
+            <div class="bg-slate-900 border border-slate-700/80 rounded-lg p-3">
+              <div class="font-bold text-crimsonTerm mb-1">04. 資安駭客與刑法 358/359</div>
+              <div class="text-slate-400 text-xs">社交工程、字典攻擊、木馬病毒、Dcard 刪檔破壞電磁紀錄。</div>
+            </div>
+            <div class="bg-slate-900 border border-slate-700/80 rounded-lg p-3">
+              <div class="font-bold text-amberGlow mb-1">05. dele 劇集與刑民考點</div>
+              <div class="text-slate-400 text-xs">妨害秘密告訴乃論、追訴時效 §83、自首 vs 自白、共同侵權。</div>
+            </div>
+            <div class="bg-slate-900 border border-slate-700/80 rounded-lg p-3">
+              <div class="font-bold text-emeraldGlow mb-1">06. 四大智財權與修法重點</div>
+              <div class="text-slate-400 text-xs">著作權、專利權、營業秘密比較，以及智財局比例原則修法。</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-emeraldTerm text-slate-950 font-bold text-xs sm:text-sm px-4 py-2 rounded-full shadow-lg">
+    已複製本局戰績到剪貼簿！
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. COMPLETE 18-QUESTION BANK (Verbatim Traditional Chinese)
+    // =========================================================================
+    const QUESTION_BANK = [
+      {
+        id: 'q1',
+        type: 'BINARY_JUDGE',
+        stage: '社團活動',
+        fine: 15000,
+        prompt: '你去吉他社成果發表會翻唱歌手的招牌歌，故意模仿他超有辨識度的沙啞唱腔跟轉音技巧。朋友笑說：「你完蛋了，原唱一定會告你抄唱腔！」單就「模仿唱腔與演唱技巧」而言，你覺得安全嗎？',
+        answer: 'SAFE',
+        quip: '放心，模仿唱腔不會被告啦，頂多被台下說很像原唱。',
+        explain: '唱腔、演唱方式與發聲技巧屬於表演風格與技巧，並非著作權法保護的「表達」本身，因此單純模仿唱腔不侵害著作權。不過提醒一下，公開演唱他人詞曲本身仍要留意是否有取得公開演出授權，或是否符合非營利合理使用喔！',
+        tags: ['著作權法 §10-1', '音樂日常', '課堂筆記'],
+        noteEgg: '對應課堂筆記：「著作權有兩個沒侵權：唱腔、演唱方式／技巧」'
+      },
+      {
+        id: 'q2',
+        type: 'BINARY_JUDGE',
+        stage: '社團活動',
+        fine: 20000,
+        prompt: '你的舞台劇社團看了 Beyoncé 跟阪倉勝己（Kagemu）的經典演出後，也想借鏡「大翅膀投影＋光影互動」這個舞台創意點子，但投影圖案、音樂與動作編排全部自己重做。原團隊能告你們侵害「創意點子」的著作權嗎？',
+        answer: 'SAFE',
+        quip: '創意點子大家都能想，真正受保護的是做出來的成品。',
+        explain: '著作權法採「思想與表達二分法」（§10-1）：法律只保護具體呈現出來的「表達」，不保護背後的思想、概念、程序、原理與發現。同理，單純「畫金魚」的概念也不是誰能獨占的，關鍵在於具體畫作或演出畫面是否實質相似。',
+        tags: ['著作權法 §10-1', '思想 vs 表達', '投影片案例'],
+        noteEgg: '對應講義：Beyoncé vs. 阪倉勝己舞台比較、金魚圖爭議案例'
+      },
+      {
+        id: 'q3',
+        type: 'BINARY_JUDGE',
+        stage: '專題製作',
+        fine: 30000,
+        prompt: '期末專題快開天窗，你想把網路上某份設計圖與文字拿來照抄修改，心想：「反正只要改超過 30%，就一定不算抄襲侵權！」這個想法在法律上安全嗎？',
+        answer: 'TRAP',
+        quip: '「改 30% 就安全」根本是校園都市傳說第一名！',
+        explain: '法律上從來沒有「改幾 % 免責」的計算公式！法院判斷是否侵權，看的是「是否接觸」以及「表達是否構成實質相似」。如果核心表達讓人一眼認出高度相似且未經授權，就算改了比例外觀一樣可能侵害重製權或改作權。',
+        tags: ['實質相似原則', '重製與改作', '常見迷思'],
+        noteEgg: '修正上課速記「抄襲不等於侵權 改得夠多」——關鍵是要改到不構成實質相似，不是湊百分比！'
+      },
+      {
+        id: 'q4',
+        type: 'BINARY_JUDGE',
+        stage: '開學日常',
+        fine: 15000,
+        prompt: '週末你在基隆港邊或人潮滿滿的夜市自拍，背景不小心拍到兩三位陌生路人（沒有針對特定人偷拍醜化，也沒拿去做商業廣告），順手發了一則日常 IG 限動。這在一般情況下安全嗎？',
+        answer: 'SAFE',
+        quip: '不然全世界觀光客在夜市自拍都要排隊打碼到天亮了。',
+        explain: '只要在公開場所合理取景，路人只是偶然入鏡，沒有惡意醜化、沒有窺視隱私部位、也沒有未經同意拿去商業營利，原則上不會侵害肖像權或隱私。但如果是專門對某位路人特寫或用來拍業配廣告，還是要事先問一下比較保險！',
+        tags: ['肖像權界線', 'IG 日常', '課堂筆記'],
+        noteEgg: '對應課堂筆記口訣：「公開大於特定、地點大於人數、公開場所無肖像權（原則）」'
+      },
+      {
+        id: 'q5',
+        type: 'MULTI_CHOICE',
+        stage: '社團活動',
+        fine: 25000,
+        prompt: '某位同學改編了已過世超過 200 年的古典樂大師莫札特的曲子當宣傳曲，卻在介紹頁大咧咧只寫「作曲：本人原創」，完全沒標示莫札特。對照課堂聊過的 S.H.E 案例，這踩到了哪個法律重點？',
+        options: [
+          '莫札特過世超過 50 年，連姓名都不用標，完全合法',
+          '莫札特的著作財產權已消滅，但著作人格權永存保護，漏標仍侵害姓名表示權',
+          '只要重新編曲一次，原曲就自動變成自己的原創作品',
+          '這屬於觸犯刑法妨害秘密罪'
+        ],
+        correctIndex: 1,
+        quip: '這題直接解答了我自己上課筆記裡打問號的那一行！',
+        explain: '一般著作財產權存續至作者死後 50 年（§30），超過就進入公共財；但「著作人格權」（公開發表、姓名表示、禁止不當變更）依 §18 規定「視同生存」永存保護，沒有 50 年期限！就算引用古典大師的曲子，還是要乖乖標出原作者名字。',
+        tags: ['著作權法 §16 / §18', 'S.H.E 案例', '筆記問號解答'],
+        noteEgg: '解謎手機筆記：「著作人格權沒有五十年期限（？」→ 答案是：真的沒有！'
+      },
+      {
+        id: 'q6',
+        type: 'MULTI_CHOICE',
+        stage: '社群風波',
+        fine: 45000,
+        prompt: 'Dcard 熱門感情文常上演崩潰分手：如果抓包交往七年的另一半劈腿，氣得趁對方洗澡時輸入密碼登入電腦，把對方辛苦做的專題程式檔全部刪光光，最可能觸犯哪一條刑法？',
+        options: [
+          '只是情侶間的家務事，沒有任何刑責',
+          '刑法 §359 破壞電磁紀錄罪（最重 5 年以下徒刑或併科 60 萬罰金），偷輸密碼登入另恐涉 §358',
+          '著作權法的侵害公開發表權',
+          '經濟部智財局孤兒著作規範'
+        ],
+        correctIndex: 1,
+        quip: '分手再痛也別手滑按 Delete，不然下一個進警局的是你。',
+        explain: '依刑法 §359 規定，無故取得、刪除或變更他人電腦之電磁紀錄致生損害於公眾或他人，最重處 5 年以下有期徒刑、拘役或科或併科 60 萬元以下罰金。若還未經同意偷輸密碼破解登入，會再多一條刑法 §358 無故入侵電腦罪！',
+        tags: ['刑法 §358 / §359', '講義 Dcard 案例', '高風險罰金'],
+        noteEgg: '對應課堂講義：Dcard 七年分手文旁對照之「破壞電磁紀錄罪（§359）」'
+      },
+      {
+        id: 'q7',
+        type: 'MULTI_CHOICE',
+        stage: '開學日常',
+        fine: 20000,
+        prompt: '某天你在 IG 收到「朋友小帳」私訊：「欸我帳號登不進去，剛發了一組 6 位數驗證碼到你手機，幫我截圖傳一下！」這種專門利用人性弱點騙帳號密碼的手法，在課堂講義裡稱為什麼？',
+        options: [
+          '字典攻擊（Dictionary Attack）',
+          '社交工程（Social Engineering）',
+          '木馬病毒（Trojan Virus）',
+          '孤兒著作盜用'
+        ],
+        correctIndex: 1,
+        quip: '駭客有時候根本不用寫程式，他只需要演得像你同學。',
+        explain: '講義《「駭客」行為》把手法分得很清楚：利用人性弱點與溝通伎倆騙取敏感資料叫「社交工程」；用常見字詞或外洩密碼庫排列組合狂試叫「字典攻擊」；偽裝成看似無害的實用程式或廣告連結偷植惡意軟體則叫「木馬病毒」。',
+        tags: ['資安與駭客', '社交工程', '課堂講義'],
+        noteEgg: '對應講義《「駭客」行為》：社交工程 / 字典攻擊 / 木馬病毒'
+      },
+      {
+        id: 'q8',
+        type: 'MULTI_CHOICE',
+        stage: '專題製作',
+        fine: 20000,
+        prompt: '你用生成式 AI 輸入一行簡單中文指令：「幫我畫一隻在基隆港彈吉他的機械貓」，電腦 5 秒吐出超帥封面圖。依臺灣智慧財產局實務見解，這張純 AI 產出的圖有無著作權？',
+        options: [
+          '完全歸你所有，你可以告所有存這張圖的人',
+          '完全屬於 AI 軟體公司，放進學校報告直接違憲',
+          '純由 AI 生成且缺乏人類精神創作性時，不受著作權保護（但有人類實質創意編排修改部分另論）',
+          '自動同時取得建築著作與發明專利'
+        ],
+        correctIndex: 2,
+        quip: '敲五個字抽卡不算精神創作，但你自己精修後製的部分才算數！',
+        explain: '著作權保護的核心要件之一就是「人類的精神創作性」（原創性）。若只是輸入簡短提示詞由 AI 自動運算產出，一般不被認定為人類著作，無法主張著作權；此外若刻意下指令仿冒受保護的知名角色，仍有可能構成侵權。',
+        tags: ['AI 與著作權', '創作性要件', '實用新知'],
+        noteEgg: '呼應課堂筆記強調：「著作權要有創作性」'
+      },
+      {
+        id: 'q9',
+        type: 'MULTI_CHOICE',
+        stage: '結業審查',
+        fine: 20000,
+        prompt: '《dele 刪除人生》第 3 集裡，委託人要求監聽監視理髮廳老闆娘「江角幸子」的日常。講義問到刑法 §315-1 妨害秘密罪：如果取得對方同意就不構成犯罪；那麼此罪在追訴上屬於哪一類？',
+        options: [
+          '告訴乃論（須有權提告者提出告訴，檢警才能追訴）',
+          '非告訴乃論（不管被害人要不要告，檢察官一定要起訴）',
+          '僅有民事賠錢，沒有刑事罰則',
+          '只要每月付 30,000 日元就能合法監聽'
+        ],
+        correctIndex: 0,
+        quip: '你還記得「30000日元」這個細節嗎？那是上課筆記裡的真實答案！',
+        explain: '依刑法 §319 規定，§315-1 妨害秘密罪屬於「告訴乃論」之罪；若欠缺「無故」要件（例如經被害人同意），就不構成該罪。但如果構成犯罪（如偷拍非公開談話或隱私部位），最重可處 3 年以下有期徒刑、拘役或 3 萬元以下罰金。',
+        tags: ['刑法 §315-1 / §319', 'dele 第 3 集', '課堂筆記彩蛋'],
+        noteEgg: '對應《dele》手寫筆記：「30000日元 / 沒有→被害人同意」'
+      },
+      {
+        id: 'q10',
+        type: 'MULTI_CHOICE',
+        stage: '社群風波',
+        fine: 25000,
+        prompt: '車廠把廣告外包給廣告公司（課堂講的奧迪廣告劉先生案），廣告公司卻偷拿別人作品去交件，害原作者提告。請問車廠是否「必定」和廣告公司一起負共同侵權賠償責任？',
+        options: [
+          '只要出現品牌 Logo，業主不管知不知情一律連帶入獄',
+          '取決於車廠「是否知情」；若明知侵權仍配合使用，則依民法 §185 成立共同侵權',
+          '廣告公司完全沒責任，全部由原作者自己承擔',
+          '只要下架貼文並標註「無意侵權」就立刻免責'
+        ],
+        correctIndex: 1,
+        quip: '「我不知道他們抄的」不是隨便喊就能過關，關鍵在知情與查證！',
+        explain: '依民法 §185，數人共同不法侵害他人權利者應負連帶損害賠償責任。課堂筆記特別點出「取決於是否知情」：若業主事前不知情且已盡合理注意義務，實務上未必成立共同侵權；但若明知還硬上，就跑不掉了！',
+        tags: ['民法 §185', '共同侵權', '奧迪廣告案'],
+        noteEgg: '對應手機筆記：「廣告公司 奧迪 劉 共同侵權行為 民法 §185，取決於是否知情」'
+      },
+      {
+        id: 'q11',
+        type: 'SPOT_ERROR',
+        stage: '專題製作',
+        fine: 25000,
+        artifactTitle: 'MOCK_NOTE // 學弟的期末重點筆記.md',
+        artifactHeader: '著作分類與人格權整理（請點擊其中寫錯的那一句！）',
+        prompt: '學弟整理了一份考前重點卡片，但裡面混進了一個會害大家慘踩雷的錯誤觀念。請直接點選寫錯的那一句話：',
+        segments: [
+          '「論文裡自己畫的電路圖、地圖與工程圖，在分類上屬於『圖形著作』。」',
+          '「經過變音處理後的聲音檔，在著作種類裡屬於『錄音著作』。」',
+          '「舞台劇、水上芭蕾與花式溜冰編排，屬於『戲劇、舞蹈著作』。」',
+          '「翻唱時只要有標註出處，就能隨便惡搞改詞罵原作者而不侵害著作人格權。」'
+        ],
+        errorIndex: 3,
+        quip: '前三個都完全正確，只有第四個是直接送人頭的寫法！',
+        explain: '《星星點燈》等改詞爭議就是典型提醒！註明出處（§64）只是合法引用時的義務，無法讓侵權行為變合法；若惡意歪曲、竄改詞曲致損害原作者名譽，就侵害了著作人格權裡的「禁止不當變更權（同一性保持權）」（§17）。',
+        tags: ['著作的種類', '著作權法 §17', '星星點燈爭議'],
+        noteEgg: '對應講義《著作的種類》第 3、6、8 項與《星星點燈》不當變更筆記'
+      },
+      {
+        id: 'q12',
+        type: 'SPOT_ERROR',
+        stage: '專題製作',
+        fine: 40000,
+        artifactTitle: 'CHAT_LOG // 專題討論群組 #final-sprint',
+        artifactHeader: '請點出對話裡「直接踩中刑法紅線」的發言：',
+        prompt: '期末專題衝刺前，組員們在群組討論了 4 個做法。哪一句已經不是扣分問題，而是直接觸犯刑法？',
+        segments: [
+          '「參考 GitHub 開源專案前，先看清楚是不是 MIT 授權並保留作者聲明。」',
+          '「我寫個腳本用『字典攻擊』猜同學專題後台密碼，偷進去幫他改掉分數頁啦！」',
+          '「自己出門拍校園風景照片放進簡報當封面，這屬於我們的『攝影著作』。」',
+          '「討論背景知識時，看完資料後消化並用自己的話重新撰寫整理。」'
+        ],
+        errorIndex: 1,
+        quip: '電機系寫腳本要用在正途啦，這句直接觸犯電腦使用罪！',
+        explain: '用字典攻擊破解他人密碼入侵系統屬於刑法 §358 無故入侵電腦罪；偷改成績或網站資料電磁紀錄更直接觸犯刑法 §359，最重可關 5 年或科/併科 60 萬元罰金！拿「只是開玩笑」上法庭可是沒人買單的。',
+        tags: ['刑法 §358 / §359', '字典攻擊', '電機專題避雷'],
+        noteEgg: '結合講義《「駭客」行為》字典攻擊與刑法 §358 / §359'
+      },
+      {
+        id: 'q13',
+        type: 'SPOT_ERROR',
+        stage: '社團活動',
+        fine: 30000,
+        artifactTitle: 'DOC_REVIEW // 社團之夜企劃書_v3.pdf',
+        artifactHeader: '請找出企劃書中「以為合法其實超危險」的宣言：',
+        prompt: '社團幹部為了防被告，在企劃書列了 4 條「法務宣言」。請點擊其中最經典、完全沒效的網路迷思：',
+        segments: [
+          '「『海邊星空解謎』這個活動概念本身，並不受著作權獨占保護。」',
+          '「宣傳海報上用的字體，全部改採確認可免費商用的開源字型。」',
+          '「把別人影片搬運上 YouTube，只要下面寫『純屬分享無營利意圖，無意侵權』就構成合理使用！」',
+          '「若要保護我們社團創辦的專屬商業品牌 Logo，必須申請註冊『商標權』。」'
+        ],
+        errorIndex: 2,
+        quip: '「如有侵權請告知移除」跟「我不是故意的」一樣，在法庭上幾乎沒護盾！',
+        explain: '網路流傳的免責咒語完全不等於合理使用！依著作權法 §65，判斷合理使用必須綜合考量利用目的、著作性質、利用比例以及對市場潛在價值的影響；整部搬運就算寫一百遍「純屬分享無營利」，依然可能侵害重製權與公開傳輸權。',
+        tags: ['著作權法 §65', '合理使用迷思', '社團必備'],
+        noteEgg: '大學社團辦活動最容易踩的網路免責聲明地雷'
+      },
+      {
+        id: 'q14',
+        type: 'SPOT_ERROR',
+        stage: '結業審查',
+        fine: 25000,
+        artifactTitle: 'STUDY_CARD // 《dele 刪除人生》刑法總複習',
+        artifactHeader: '請找出這張考前筆記裡「寫錯關鍵字」的那一點：',
+        prompt: '期末考前同學傳來這份《dele 刪除人生》法律重點整理，裡面藏了一個超容易搞混的觀念錯誤。請點出來：',
+        segments: [
+          '「被告在審判期間逃亡並遭通緝時，刑法 §83 的追訴權時效會依法停止進行。」',
+          '「死者原則上已無傳統隱私權，但毀損遺體等行為仍另涉刑法 §247 侵害屍體罪。」',
+          '「《dele》第 4 集討論生母責任，會用到民法扶養義務及刑法 §293/§294 遺棄罪。」',
+          '「嫌疑人已被警察包圍逮捕後才認罪，在法律上符合『自首』規定，法官必須減刑！」'
+        ],
+        errorIndex: 3,
+        quip: '被警察抓到才招那叫「自白」，而且就算真自首也是「得」減不是「必」減！',
+        explain: '刑法 §62 的「自首」是指犯罪尚未被偵查機關發覺前，主動申告並接受裁判，效果為「得減輕其刑」（法官有裁量權）。如果已經被警方鎖定、追緝或包圍才承認，最多只算「自白」，不能主張自首減刑！',
+        tags: ['刑法 §62 / §83', '自首 vs 自白', 'dele 第 3、4 集'],
+        noteEgg: '對應《dele》手寫講義筆記：「有，10+30年，刑83」與自首/遺棄罪考點'
+      },
+      {
+        id: 'q15',
+        type: 'COMPARE_PICK',
+        stage: '結業審查',
+        fine: 25000,
+        prompt: '出版社沒經過原著小說家同意，就擅自把整本小說改編成電影劇本準備開拍！請問這主要是侵害作者的哪一項權利？',
+        cardA: {
+          title: '改作權（著作財產權 §28）',
+          badge: '可授權／可讓與',
+          desc: '指以翻譯、改寫、編曲、拍攝影片等方式，就原著作另為創作衍生著作之權利（§3 I 11、§28）。例如漫畫改卡通、小說改電影。'
+        },
+        cardB: {
+          title: '禁止不當變更權（著作人格權 §17）',
+          badge: '專屬本人／不得讓與',
+          desc: '禁止他人以歪曲、割裂、竄改或其他方法改變內容、形式或名目，致損害著作人名譽之權利（亦稱同一性保持權）。'
+        },
+        correctCard: 'A',
+        quip: '投影片紅字警告這題超愛考：改作 ≠ 禁止不當變更！',
+        explain: '把小說改拍電影或翻譯成外文，本質上屬於「就原著作另為創作」，侵害的是著作財產權裡的「改作權」（§28）。除非改寫得歪曲醜化、損害作者名譽，才會另外同時踩到著作人格權的「禁止不當變更權」（§17）。',
+        tags: ['著作權法 §17 / §28', '人格權 vs 財產權', '投影片必考'],
+        noteEgg: '對應講義藍紅字重點：「＊禁止不當變更（著作人格權）≠ 改作（著作財產權）」'
+      },
+      {
+        id: 'q16',
+        type: 'COMPARE_PICK',
+        stage: '專題製作',
+        fine: 20000,
+        prompt: '你熬夜完成了一篇原創奇幻短篇小說，同時又研發出一種全新的高效率電機散熱電路結構。如果你想保護「短篇小說的文字本身」，哪一種機制會在你寫完當下立刻生效？',
+        cardA: {
+          title: '著作權（創作保護主義）',
+          badge: '免申請・完成即保護',
+          desc: '依著作權法 §10，創作完成當下即自動取得保護，無須先向政府登記。但只保護文字/圖表等「表達」，不保護背後的技術原理。'
+        },
+        cardB: {
+          title: '發明專利權（註冊保護主義）',
+          badge: '需申請・審查核准',
+          desc: '必須向經濟部智財局遞交申請並通過審查公告，才能排他保護新技術與運作結構（一般期間為申請日起 20 年）。'
+        },
+        correctCard: 'A',
+        quip: '小說靠著作權立刻生效；電機新技術原理則要去跑專利局排隊！',
+        explain: '不同創作靠不同武器保護！文字、音樂、程式碼的具體表達靠「著作權」，寫完就自動有；但如果你想保護的是「電路散熱的技術原理與製程方法」，著作權不保護原理，必須靠申請「專利權」才能阻止別人做出相同技術！',
+        tags: ['四大智財權', '創作保護 vs 註冊', '電機實用'],
+        noteEgg: '對應著作權保護要件與專利權區別'
+      },
+      {
+        id: 'q17',
+        type: 'COMPARE_PICK',
+        stage: '開學日常',
+        fine: 20000,
+        prompt: '朋友開了超人氣手搖飲店，研發出連敵人都想偷學的「獨家黑糖配方」，他希望永遠保密、不要讓配方公開，也不希望離職員工洩漏。他該選哪一種保護策略？',
+        cardA: {
+          title: '營業秘密',
+          badge: '免公開・無期限上限',
+          desc: '不用公開給大家看，也不會到期！但必須同時符合三要件：① 秘密性 ② 經濟價值 ③ 已採取合理保密措施（如加密、權限管制、保密條款）。'
+        },
+        cardB: {
+          title: '發明專利權',
+          badge: '須公開技術・固定年限',
+          desc: '申請時必須把配方完整公開給全世界查閱，換取最多 20 年的獨占保護；一旦到期，任何人都能照著合法製作販售。'
+        },
+        correctCard: 'A',
+        quip: '如果可口可樂去申請專利，我們現在超商早就有滿街一模一樣的可樂了。',
+        explain: '不想公開的獨家配方或製程，走「營業秘密」才能保密一輩子；但切記第三要件「合理保密措施」非常重要——如果把配方寫在便利貼貼冰箱上讓大家隨便拍，法律是不會承認它叫營業秘密的！',
+        tags: ['營業秘密', '專利公開代價', '實戰保護'],
+        noteEgg: '四大智財權實務比較：營業秘密 vs 專利權'
+      },
+      {
+        id: 'q18',
+        type: 'COMPARE_PICK',
+        stage: '結業審查',
+        fine: 20000,
+        prompt: '講義整理了經濟部智財局《著作權法》修法重點（含修正公開播放定義、再公開傳達權、擴大民眾合理使用、檢討比例原則）。下列哪一個說法比較符合修法精神與實務分際？',
+        cardA: {
+          title: '區分利用強度與比例原則',
+          badge: '較符合修法精神',
+          desc: '針對日常輕微行為（如小吃店開一般家用電視看新聞）與惡意商業盜版加以區分，釐清再公開傳達權界線、適度擴大民眾合理使用並檢討比例原則。'
+        },
+        cardB: {
+          title: '付了個人訂閱月費就買斷全部權利',
+          badge: '常見誤解',
+          desc: '只要自己有買 Spotify 或 Netflix 個人月費會員，就能合法拿到大型售票社團晚會或商業賣場無限制公開播映，免談額外授權。'
+        },
+        correctCard: 'A',
+        quip: '個人會員是用來躺在租屋處看劇的，不是讓你拿來開售票電影院的！',
+        explain: '個人串流方案的授權範圍一般限於私下個人觀賞，公開播映或售票活動需要對應的公開授權。而智財局講義所列的修法方向，正是希望合理劃定公開播放與再公開傳達界線、擴大合理使用並檢討刑罰比例原則，同時遏止惡意網路盜版。',
+        tags: ['智財局修法重點', '公開播放', '講義時事'],
+        noteEgg: '對應課堂投影片：工商時報《經濟部智財局著作權法修法重點》'
+      }
+    ];
+
+    const STAGES = ['開學日常', '專題製作', '社團活動', '社群風波', '結業審查'];
+
+    const MODE_LABELS = {
+      BINARY_JUDGE: '[BINARY_JUDGE // 快速判案]',
+      MULTI_CHOICE: '[MULTI_CHOICE // 日常抉擇]',
+      SPOT_ERROR: '[SPOT_ERROR // 找碴點破綻]',
+      COMPARE_PICK: '[COMPARE_PICK // 雙選對照]'
+    };
+
+    // =========================================================================
+    // 2. WEB AUDIO API SOUND SYNTHESIZER
+    // =========================================================================
+    let soundEnabled = true;
+    let audioCtx = null;
+
+    function ensureAudio() {
+      if (!soundEnabled) return null;
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) {
+          audioCtx = new AudioContextClass();
+        }
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    }
+
+    function playClick() {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(620, now);
+      osc.frequency.exponentialRampToValueAtTime(240, now + 0.045);
+      gain.gain.setValueAtTime(0.08, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.055);
+    }
+
+    function playCorrect(comboCount) {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const pitchBoost = Math.min(comboCount - 1, 6) * 45;
+      const notes = [523.25 + pitchBoost, 659.25 + pitchBoost, 783.99 + pitchBoost];
+      notes.forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now + i * 0.065);
+        gain.gain.setValueAtTime(0.09, now + i * 0.065);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.065 + 0.22);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + i * 0.065);
+        osc.stop(now + i * 0.065 + 0.24);
+      });
+    }
+
+    function playWrong() {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      // Low buzzer
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(165, now);
+      osc.frequency.linearRampToValueAtTime(115, now + 0.28);
+      gain.gain.setValueAtTime(0.09, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.32);
+
+      // Stamp thud
+      const thud = ctx.createOscillator();
+      const tGain = ctx.createGain();
+      thud.type = 'sine';
+      thud.frequency.setValueAtTime(120, now);
+      thud.frequency.exponentialRampToValueAtTime(42, now + 0.14);
+      tGain.gain.setValueAtTime(0.18, now);
+      tGain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+      thud.connect(tGain);
+      tGain.connect(ctx.destination);
+      thud.start(now);
+      thud.stop(now + 0.17);
+    }
+
+    function playFinishChord() {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const chord = [261.63, 329.63, 392.0, 523.25, 659.25];
+      chord.forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, now + i * 0.05);
+        gain.gain.setValueAtTime(0.07, now + i * 0.05);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 1.05);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + i * 0.05);
+        osc.stop(now + 1.1);
+      });
+    }
+
+    function toggleSound() {
+      soundEnabled = !soundEnabled;
+      const label = soundEnabled ? '🔊 音效' : '🔇 靜音';
+      const btn = document.getElementById('sound-toggle-btn');
+      if (btn) btn.textContent = label;
+      document.querySelectorAll('.sound-mirror-btn').forEach(b => b.textContent = label);
+      if (soundEnabled) playClick();
+    }
+
+    // =========================================================================
+    // 3. GAME STATE & BALANCED SHUFFLING
+    // =========================================================================
+    let currentModeCount = 10;
+    let activeQuestions = [];
+    let currentIndex = 0;
+    let answered = false;
+    let wallet = 100000;
+    let displayedWallet = 100000;
+    let walletAnimFrame = null;
+    let hp = 100;
+    let combo = 0;
+    let maxCombo = 0;
+    let correctCount = 0;
+    let runHistory = [];
+    let startTimeMs = 0;
+    let endTimeMs = 0;
+    let reviewFilter = 'all';
+
+    function shuffle(arr) {
+      const a = arr.slice();
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    // Balanced 10-question deck: 2 BINARY_JUDGE + 3 MULTI_CHOICE + 3 SPOT_ERROR + 2 COMPARE_PICK
+    function buildQuestionDeck(count) {
+      if (count >= QUESTION_BANK.length) {
+        return smartOrder(shuffle(QUESTION_BANK));
+      }
+      const binary = shuffle(QUESTION_BANK.filter(q => q.type === 'BINARY_JUDGE')).slice(0, 2);
+      const multi = shuffle(QUESTION_BANK.filter(q => q.type === 'MULTI_CHOICE')).slice(0, 3);
+      const spot = shuffle(QUESTION_BANK.filter(q => q.type === 'SPOT_ERROR')).slice(0, 3);
+      const compare = shuffle(QUESTION_BANK.filter(q => q.type === 'COMPARE_PICK')).slice(0, 2);
+      return smartOrder([...binary, ...multi, ...spot, ...compare]);
+    }
+
+    // Avoid consecutive same formats as much as possible
+    function smartOrder(items) {
+      for (let attempt = 0; attempt < 40; attempt++) {
+        const candidate = shuffle(items);
+        let clumped = false;
+        for (let i = 1; i < candidate.length; i++) {
+          if (candidate[i].type === candidate[i - 1].type) {
+            clumped = true;
+            break;
+          }
+        }
+        if (!clumped) return candidate;
+      }
+      return shuffle(items);
+    }
+
+    // =========================================================================
+    // 4. HUD & WALLET ANIMATION
+    // =========================================================================
+    function initStageNodes() {
+      const container = document.getElementById('stage-nodes');
+      container.querySelectorAll('.stage-node-item').forEach(el => el.remove());
+      STAGES.forEach((stage, idx) => {
+        const node = document.createElement('div');
+        node.className = 'stage-node-item relative z-10 flex flex-col items-center gap-1';
+        node.innerHTML = `
+          <div data-stage-dot="${idx}" class="w-3 h-3 rounded-full border-2 border-slate-600 bg-obsidian transition-all duration-300"></div>
+          <span data-stage-label="${idx}" class="text-[10px] font-medium text-slate-500 whitespace-nowrap">${stage}</span>
+        `;
+        container.appendChild(node);
+      });
+    }
+
+    function updateHUD() {
+      const total = activeQuestions.length || 10;
+      const qNum = Math.min(currentIndex + 1, total);
+      document.getElementById('hud-q-counter').textContent = `Q${String(qNum).padStart(2, '0')}/${String(total).padStart(2, '0')}`;
+
+      const pct = total > 1 ? (currentIndex / (total - 1)) * 100 : 100;
+      const line = document.getElementById('stage-progress-line');
+      if (line) line.style.width = `${Math.min(100, Math.max(0, pct))}%`;
+      const mBar = document.getElementById('mobile-progress-bar');
+      if (mBar) mBar.style.width = `${((currentIndex + 1) / total) * 100}%`;
+
+      // Highlight stage nodes
+      const activeStage = activeQuestions[currentIndex] ? activeQuestions[currentIndex].stage : STAGES[STAGES.length - 1];
+      const activeStageIdx = Math.max(0, STAGES.indexOf(activeStage));
+      STAGES.forEach((_, idx) => {
+        const dot = document.querySelector(`[data-stage-dot="${idx}"]`);
+        const label = document.querySelector(`[data-stage-label="${idx}"]`);
+        if (!dot || !label) return;
+        if (idx < activeStageIdx) {
+          dot.className = 'w-3 h-3 rounded-full border-2 border-emeraldTerm bg-emeraldTerm transition-all duration-300';
+          label.className = 'text-[10px] font-medium text-emeraldGlow whitespace-nowrap';
+        } else if (idx === activeStageIdx) {
+          dot.className = 'w-3.5 h-3.5 rounded-full border-2 border-amberGlow bg-amberTerm shadow-[0_0_8px_#f59e0b] transition-all duration-300';
+          label.className = 'text-[10px] font-bold text-amberGlow whitespace-nowrap';
+        } else {
+          dot.className = 'w-3 h-3 rounded-full border-2 border-slate-600 bg-obsidian transition-all duration-300';
+          label.className = 'text-[10px] font-medium text-slate-500 whitespace-nowrap';
+        }
+      });
+
+      // Shield HP
+      const hpBar = document.getElementById('hud-hp-bar');
+      const hpText = document.getElementById('hud-hp-text');
+      const hpBox = document.getElementById('hud-hp-box');
+      const clampedHp = Math.max(0, hp);
+      hpBar.style.width = `${clampedHp}%`;
+      hpText.textContent = `${clampedHp}%`;
+      hpBox.classList.remove('pulse-red');
+
+      if (clampedHp < 30) {
+        hpBar.className = 'h-full bg-crimsonTerm transition-all duration-300 rounded-full';
+        hpText.className = 'font-mono text-xs font-bold text-crimsonTerm tabular-nums w-9 text-right';
+        hpBox.classList.add('pulse-red');
+      } else if (clampedHp < 60) {
+        hpBar.className = 'h-full bg-amberTerm transition-all duration-300 rounded-full';
+        hpText.className = 'font-mono text-xs font-bold text-amberGlow tabular-nums w-9 text-right';
+      } else {
+        hpBar.className = 'h-full bg-emeraldTerm transition-all duration-300 rounded-full';
+        hpText.className = 'font-mono text-xs font-bold text-emeraldGlow tabular-nums w-9 text-right';
+      }
+
+      // Combo
+      const comboEl = document.getElementById('hud-combo');
+      if (combo >= 2) {
+        comboEl.classList.remove('hidden');
+        comboEl.classList.add('flex');
+        document.getElementById('hud-combo-val').textContent = `x${combo}`;
+      } else {
+        comboEl.classList.add('hidden');
+        comboEl.classList.remove('flex');
+      }
+    }
+
+    function animateWalletTo(target) {
+      if (walletAnimFrame) cancelAnimationFrame(walletAnimFrame);
+      const start = displayedWallet;
+      const diff = target - start;
+      const duration = 420;
+      const startTime = performance.now();
+
+      const walletEl = document.getElementById('hud-wallet');
+      const warnBadge = document.getElementById('wallet-warning-badge');
+
+      function step(now) {
+        const elapsed = now - startTime;
+        const progress = Math.min(1, elapsed / duration);
+        const eased = 1 - Math.pow(1 - progress, 3);
+        displayedWallet = Math.round(start + diff * eased);
+        walletEl.textContent = `NT$ ${displayedWallet.toLocaleString('en-US')}`;
+        if (displayedWallet < 0) {
+          walletEl.className = 'font-mono text-xs sm:text-sm font-bold text-crimsonTerm tabular-nums';
+          warnBadge.classList.remove('hidden');
+        } else {
+          walletEl.className = 'font-mono text-xs sm:text-sm font-bold text-emeraldGlow tabular-nums';
+          warnBadge.classList.add('hidden');
+        }
+        if (progress < 1) {
+          walletAnimFrame = requestAnimationFrame(step);
+        }
+      }
+      walletAnimFrame = requestAnimationFrame(step);
+    }
+
+    function showFloatingFine(amount) {
+      const anchor = document.getElementById('floating-fine-anchor');
+      const el = document.createElement('div');
+      el.className = 'floating-fine font-mono font-black text-xs sm:text-sm text-crimsonTerm bg-obsidian/95 border border-crimsonTerm/60 px-2 py-0.5 rounded shadow-lg whitespace-nowrap';
+      el.textContent = `-NT$ ${amount.toLocaleString('en-US')}`;
+      anchor.appendChild(el);
+      setTimeout(() => el.remove(), 1500);
+    }
+
+    // =========================================================================
+    // 5. NAVIGATION & GAME FLOW
+    // =========================================================================
+    function startGame(count) {
+      ensureAudio();
+      playClick();
+      currentModeCount = count;
+      activeQuestions = buildQuestionDeck(count);
+      currentIndex = 0;
+      answered = false;
+      wallet = 100000;
+      displayedWallet = 100000;
+      hp = 100;
+      combo = 0;
+      maxCombo = 0;
+      correctCount = 0;
+      runHistory = [];
+      startTimeMs = Date.now();
+      endTimeMs = 0;
+
+      document.getElementById('hud-wallet').textContent = 'NT$ 100,000';
+      document.getElementById('hud-wallet').className = 'font-mono text-xs sm:text-sm font-bold text-emeraldGlow tabular-nums';
+      document.getElementById('wallet-warning-badge').classList.add('hidden');
+
+      document.getElementById('start-screen').classList.add('hidden');
+      document.getElementById('result-screen').classList.add('hidden');
+      document.getElementById('hud-bar').classList.remove('hidden');
+      document.getElementById('mobile-progress-wrap').classList.remove('hidden');
+      document.getElementById('quiz-screen').classList.remove('hidden');
+
+      initStageNodes();
+      renderQuestion();
+    }
+
+    function goHome() {
+      playClick();
+      document.getElementById('quiz-screen').classList.add('hidden');
+      document.getElementById('result-screen').classList.add('hidden');
+      document.getElementById('hud-bar').classList.add('hidden');
+      document.getElementById('mobile-progress-wrap').classList.add('hidden');
+      document.getElementById('start-screen').classList.remove('hidden');
+    }
+
+    function renderQuestion() {
+      answered = false;
+      const q = activeQuestions[currentIndex];
+      updateHUD();
+
+      document.getElementById('stamp-overlay').classList.add('hidden');
+      document.getElementById('feedback-drawer').classList.add('hidden');
+      document.getElementById('q-kbd-hint').classList.remove('hidden');
+
+      document.getElementById('q-stage-badge').textContent = q.stage;
+      document.getElementById('q-mode-badge').textContent = MODE_LABELS[q.type];
+      document.getElementById('q-fine-hint').textContent = `風險罰金：NT$ ${q.fine.toLocaleString('en-US')}`;
+      document.getElementById('q-prompt').textContent = q.prompt;
+      document.getElementById('q-id-label').textContent = q.id.toUpperCase();
+
+      const noteBadge = document.getElementById('q-note-badge');
+      if (q.noteEgg) noteBadge.classList.remove('hidden');
+      else noteBadge.classList.add('hidden');
+
+      const area = document.getElementById('q-interaction-area');
+      area.innerHTML = '';
+      area.classList.remove('fade-slide-up');
+      void area.offsetWidth;
+      area.classList.add('fade-slide-up');
+
+      const kbdText = document.getElementById('q-kbd-text');
+
+      if (q.type === 'BINARY_JUDGE') {
+        kbdText.textContent = '快捷鍵：A / 1 合法過關 ｜ D / 2 侵權踩雷';
+        area.innerHTML = `
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+            <button id="bin-safe" onclick="handleAnswer('SAFE')" class="group bg-emeraldTerm/10 hover:bg-emeraldTerm/20 border-2 border-emeraldTerm/50 hover:border-emeraldGlow rounded-2xl p-6 sm:p-8 text-center transition flex flex-col items-center gap-2">
+              <div class="w-12 h-12 rounded-full bg-emeraldTerm/20 border border-emeraldTerm/60 flex items-center justify-center text-2xl text-emeraldGlow group-hover:scale-110 transition">✓</div>
+              <div class="text-xl sm:text-2xl font-black text-emeraldGlow">合法過關 (PASS)</div>
+              <div class="font-mono text-xs text-slate-400">快捷鍵 [A] 或 [1]</div>
+            </button>
+            <button id="bin-trap" onclick="handleAnswer('TRAP')" class="group bg-crimsonTerm/10 hover:bg-crimsonTerm/20 border-2 border-crimsonTerm/50 hover:border-crimsonTerm rounded-2xl p-6 sm:p-8 text-center transition flex flex-col items-center gap-2">
+              <div class="w-12 h-12 rounded-full bg-crimsonTerm/20 border border-crimsonTerm/60 flex items-center justify-center text-2xl text-crimsonTerm group-hover:scale-110 transition">✕</div>
+              <div class="text-xl sm:text-2xl font-black text-crimsonTerm">侵權踩雷 (TRAP)</div>
+              <div class="font-mono text-xs text-slate-400">快捷鍵 [D] 或 [2]</div>
+            </button>
+          </div>
+        `;
+      } else if (q.type === 'MULTI_CHOICE') {
+        kbdText.textContent = '快捷鍵：按 1–4 快速作答';
+        const letters = ['A', 'B', 'C', 'D'];
+        const grid = document.createElement('div');
+        grid.className = 'grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1';
+        q.options.forEach((opt, idx) => {
+          const btn = document.createElement('button');
+          btn.id = `mc-opt-${idx}`;
+          btn.onclick = () => handleAnswer(idx);
+          btn.className = 'bg-slate-900/90 hover:bg-slate-800/95 border border-slate-700 hover:border-cyanTerm/70 rounded-xl p-4 text-left transition flex items-start gap-3';
+          btn.innerHTML = `
+            <span class="font-mono text-xs font-bold shrink-0 w-7 h-7 rounded-md bg-slate-800 border border-slate-600 text-cyanTerm flex items-center justify-center mt-0.5">${letters[idx]}</span>
+            <span class="text-sm sm:text-[15px] text-slate-200 leading-snug">${opt}</span>
+          `;
+          grid.appendChild(btn);
+        });
+        area.appendChild(grid);
+      } else if (q.type === 'SPOT_ERROR') {
+        kbdText.textContent = '操作提示：用滑鼠點擊可疑條文，或按 1–4 選取';
+        const frame = document.createElement('div');
+        frame.className = 'bg-[#0b1017] border border-slate-700 rounded-xl overflow-hidden';
+        frame.innerHTML = `
+          <div class="flex items-center justify-between px-4 py-2 bg-slate-900/90 border-b border-slate-800 font-mono text-xs">
+            <span class="text-amberGlow font-bold">${q.artifactTitle}</span>
+            <span class="text-slate-400">🔍 ${q.artifactHeader}</span>
+          </div>
+          <div id="spot-segments" class="p-3.5 space-y-2.5"></div>
+        `;
+        const segWrap = frame.querySelector('#spot-segments');
+        q.segments.forEach((seg, idx) => {
+          const btn = document.createElement('button');
+          btn.id = `spot-seg-${idx}`;
+          btn.onclick = () => handleAnswer(idx);
+          btn.className = 'suspect-line w-full text-left bg-slate-900/75 border border-slate-700/80 rounded-lg px-4 py-3 flex items-start gap-3';
+          btn.innerHTML = `
+            <span class="font-mono text-xs font-bold text-amberGlow bg-amberTerm/10 border border-amberTerm/30 rounded px-1.5 py-0.5 shrink-0 mt-0.5">0${idx + 1}</span>
+            <span class="text-sm text-slate-200 leading-relaxed">${seg}</span>
+          `;
+          segWrap.appendChild(btn);
+        });
+        area.appendChild(frame);
+      } else if (q.type === 'COMPARE_PICK') {
+        kbdText.textContent = '快捷鍵：A / 1 選方案 A ｜ D / 2 選方案 B';
+        area.innerHTML = `
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
+            <button id="cmp-A" onclick="handleAnswer('A')" class="bg-slate-900/90 hover:bg-slate-800/95 border-2 border-slate-700 hover:border-cyanTerm/80 rounded-2xl p-5 text-left transition flex flex-col gap-2.5">
+              <div class="flex items-center justify-between gap-2 w-full">
+                <span class="font-mono text-xs font-bold text-cyanTerm bg-cyanTerm/15 border border-cyanTerm/40 rounded px-2 py-0.5">方案 A [1]</span>
+                <span class="font-mono text-[11px] text-slate-400 border border-slate-700 rounded px-2 py-0.5">${q.cardA.badge}</span>
+              </div>
+              <div class="text-lg font-black text-white">${q.cardA.title}</div>
+              <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">${q.cardA.desc}</p>
+            </button>
+            <button id="cmp-B" onclick="handleAnswer('B')" class="bg-slate-900/90 hover:bg-slate-800/95 border-2 border-slate-700 hover:border-cyanTerm/80 rounded-2xl p-5 text-left transition flex flex-col gap-2.5">
+              <div class="flex items-center justify-between gap-2 w-full">
+                <span class="font-mono text-xs font-bold text-cyanTerm bg-cyanTerm/15 border border-cyanTerm/40 rounded px-2 py-0.5">方案 B [2]</span>
+                <span class="font-mono text-[11px] text-slate-400 border border-slate-700 rounded px-2 py-0.5">${q.cardB.badge}</span>
+              </div>
+              <div class="text-lg font-black text-white">${q.cardB.title}</div>
+              <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">${q.cardB.desc}</p>
+            </button>
+          </div>
+        `;
+      }
+    }
+
+    // =========================================================================
+    // 6. HANDLE ANSWER & VISUAL FEEDBACK
+    // =========================================================================
+    function handleAnswer(choice) {
+      if (answered) return;
+      answered = true;
+      const q = activeQuestions[currentIndex];
+      let isCorrect = false;
+
+      if (q.type === 'BINARY_JUDGE') {
+        isCorrect = choice === q.answer;
+        const safeBtn = document.getElementById('bin-safe');
+        const trapBtn = document.getElementById('bin-trap');
+        safeBtn.disabled = true;
+        trapBtn.disabled = true;
+
+        // Rubber stamp slam
+        const overlay = document.getElementById('stamp-overlay');
+        const stampText = document.getElementById('stamp-text');
+        overlay.classList.remove('hidden');
+        stampText.classList.remove('stamp-slam');
+        void stampText.offsetWidth;
+        if (q.answer === 'SAFE') {
+          stampText.textContent = 'SAFE 合法';
+          stampText.className = 'stamp-slam border-[5px] border-emeraldGlow text-emeraldGlow bg-obsidian/85 rounded-xl px-6 py-2 font-black font-mono text-3xl sm:text-5xl tracking-widest uppercase shadow-2xl';
+        } else {
+          stampText.textContent = 'INFRINGED 踩雷';
+          stampText.className = 'stamp-slam border-[5px] border-crimsonTerm text-crimsonTerm bg-obsidian/85 rounded-xl px-6 py-2 font-black font-mono text-3xl sm:text-5xl tracking-widest uppercase shadow-2xl';
+        }
+
+        if (choice === 'SAFE' && !isCorrect) safeBtn.classList.add('opacity-60', 'ring-2', 'ring-crimsonTerm');
+        if (choice === 'TRAP' && !isCorrect) trapBtn.classList.add('opacity-60', 'ring-2', 'ring-crimsonTerm');
+        if (q.answer === 'SAFE') safeBtn.classList.add('ring-2', 'ring-emeraldGlow');
+        if (q.answer === 'TRAP') trapBtn.classList.add('ring-2', 'ring-emeraldGlow');
+      } else if (q.type === 'MULTI_CHOICE') {
+        isCorrect = choice === q.correctIndex;
+        q.options.forEach((_, idx) => {
+          const btn = document.getElementById(`mc-opt-${idx}`);
+          btn.disabled = true;
+          if (idx === q.correctIndex) {
+            btn.className = 'bg-emeraldTerm/15 border-2 border-emeraldGlow rounded-xl p-4 text-left flex items-start gap-3';
+          } else if (idx === choice && !isCorrect) {
+            btn.className = 'bg-crimsonTerm/15 border-2 border-crimsonTerm rounded-xl p-4 text-left flex items-start gap-3';
+          } else {
+            btn.classList.add('opacity-45');
+          }
+        });
+      } else if (q.type === 'SPOT_ERROR') {
+        isCorrect = choice === q.errorIndex;
+        q.segments.forEach((_, idx) => {
+          const btn = document.getElementById(`spot-seg-${idx}`);
+          btn.disabled = true;
+          if (idx === q.errorIndex) {
+            btn.className = 'w-full text-left bg-emeraldTerm/15 border-2 border-emeraldGlow rounded-lg px-4 py-3 flex items-start gap-3';
+          } else if (idx === choice && !isCorrect) {
+            btn.className = 'w-full text-left bg-crimsonTerm/15 border-2 border-crimsonTerm rounded-lg px-4 py-3 flex items-start gap-3';
+          } else {
+            btn.classList.add('opacity-45');
+          }
+        });
+      } else if (q.type === 'COMPARE_PICK') {
+        isCorrect = choice === q.correctCard;
+        ['A', 'B'].forEach(k => {
+          const btn = document.getElementById(`cmp-${k}`);
+          btn.disabled = true;
+          if (k === q.correctCard) {
+            btn.className = 'bg-emeraldTerm/15 border-2 border-emeraldGlow rounded-2xl p-5 text-left flex flex-col gap-2.5';
+          } else if (k === choice && !isCorrect) {
+            btn.className = 'bg-crimsonTerm/15 border-2 border-crimsonTerm rounded-2xl p-5 text-left flex flex-col gap-2.5';
+          } else {
+            btn.classList.add('opacity-45');
+          }
+        });
+      }
+
+      // Score update
+      if (isCorrect) {
+        correctCount++;
+        combo++;
+        if (combo > maxCombo) maxCombo = combo;
+        playCorrect(combo);
+      } else {
+        combo = 0;
+        wallet -= q.fine;
+        hp = Math.max(0, hp - 15);
+        playWrong();
+        showFloatingFine(q.fine);
+        animateWalletTo(wallet);
+
+        const card = document.getElementById('quiz-screen');
+        card.classList.remove('shake');
+        void card.offsetWidth;
+        card.classList.add('shake');
+      }
+
+      runHistory.push({ q, isCorrect, choice });
+      updateHUD();
+
+      // Feedback Drawer
+      document.getElementById('q-kbd-hint').classList.add('hidden');
+      const drawer = document.getElementById('feedback-drawer');
+      const header = document.getElementById('fb-header');
+      drawer.classList.remove('hidden');
+
+      if (isCorrect) {
+        drawer.className = 'mt-4 rounded-xl border border-emeraldTerm/60 bg-emeraldTerm/10 p-4 sm:p-5 fade-slide-up';
+        header.className = 'font-black text-base sm:text-lg flex items-center gap-2 text-emeraldGlow';
+        header.textContent = '✓ 判斷正確！逃過一劫';
+      } else {
+        drawer.className = 'mt-4 rounded-xl border border-crimsonTerm/60 bg-crimsonTerm/10 p-4 sm:p-5 fade-slide-up';
+        header.className = 'font-black text-base sm:text-lg flex items-center gap-2 text-crimsonTerm';
+        header.textContent = `✕ 踩雷警報！扣除 NT$ ${q.fine.toLocaleString('en-US')} & 護盾 -15%`;
+      }
+
+      document.getElementById('fb-quip').textContent = `「${q.quip}」`;
+      document.getElementById('fb-explain').textContent = q.explain;
+
+      const tagsEl = document.getElementById('fb-tags');
+      tagsEl.innerHTML = q.tags.map(t => `<span class="font-mono text-[11px] bg-slate-900/90 border border-slate-700 text-cyanTerm px-2 py-0.5 rounded">${t}</span>`).join('');
+
+      const noteEggWrap = document.getElementById('fb-note-egg');
+      if (q.noteEgg) {
+        noteEggWrap.classList.remove('hidden');
+        document.getElementById('fb-note-text').textContent = q.noteEgg;
+      } else {
+        noteEggWrap.classList.add('hidden');
+      }
+
+      const isLast = currentIndex === activeQuestions.length - 1;
+      document.getElementById('next-btn-label').textContent = isLast ? '結算期末戰績 [Enter]' : '下一題 [Enter]';
+    }
+
+    function nextQuestion() {
+      if (!answered) return;
+      playClick();
+      if (currentIndex < activeQuestions.length - 1) {
+        currentIndex++;
+        renderQuestion();
+      } else {
+        finishGame();
+      }
+    }
+
+    // =========================================================================
+    // 7. RESULTS SCREEN
+    // =========================================================================
+    function finishGame() {
+      endTimeMs = Date.now();
+      playFinishChord();
+
+      document.getElementById('quiz-screen').classList.add('hidden');
+      document.getElementById('result-screen').classList.remove('hidden');
+
+      const total = activeQuestions.length;
+      const accuracy = Math.round((correctCount / total) * 100);
+
+      let title = '';
+      let sub = '';
+      let titleColor = 'text-emeraldGlow';
+      if (accuracy >= 90 && wallet >= 85000) {
+        title = 'S 級｜智財局特聘顧問';
+        sub = '連律師朋友遇到爭議都先敲你問';
+        titleColor = 'text-emeraldGlow';
+      } else if (accuracy >= 70) {
+        title = 'A 級｜安全畢業生';
+        sub = '途中差點擦邊踩雷，但成功全身而退！';
+        titleColor = 'text-cyanTerm';
+      } else if (accuracy >= 50) {
+        title = 'B 級｜存證信函邊緣人';
+        sub = '危險危險，建議把課堂筆記多翻兩遍';
+        titleColor = 'text-amberGlow';
+      } else {
+        title = 'C 級｜法務部 VIP 客戶';
+        sub = '錢包已亮紅燈，趕快跟高樹人老師討教一下！';
+        titleColor = 'text-crimsonTerm';
+      }
+
+      const resTitle = document.getElementById('res-title');
+      resTitle.textContent = title;
+      resTitle.className = `text-2xl sm:text-3xl font-black ${titleColor}`;
+      document.getElementById('res-subtitle').textContent = sub;
+
+      document.getElementById('res-accuracy').textContent = `${correctCount} / ${total} (${accuracy}%)`;
+      const resWallet = document.getElementById('res-wallet');
+      resWallet.textContent = `NT$ ${wallet.toLocaleString('en-US')}`;
+      resWallet.className = `font-mono text-xl sm:text-2xl font-bold ${wallet < 0 ? 'text-crimsonTerm' : 'text-cyanTerm'}`;
+      document.getElementById('res-combo').textContent = `x${maxCombo}`;
+
+      const secs = Math.max(1, Math.round((endTimeMs - startTimeMs) / 1000));
+      const mm = String(Math.floor(secs / 60)).padStart(2, '0');
+      const ss = String(secs % 60).padStart(2, '0');
+      document.getElementById('res-time').textContent = `${mm}:${ss}`;
+
+      setReviewFilter('all');
+    }
+
+    function setReviewFilter(filter) {
+      reviewFilter = filter;
+      document.querySelectorAll('.review-tab').forEach(btn => {
+        if (btn.dataset.filter === filter) {
+          btn.className = 'review-tab bg-cyanTerm/20 text-cyanTerm border border-cyanTerm/50 px-2.5 py-1 rounded-md font-medium';
+        } else {
+          btn.className = 'review-tab bg-slate-800 text-slate-300 border border-slate-700 px-2.5 py-1 rounded-md font-medium';
+        }
+      });
+
+      const list = document.getElementById('review-list');
+      const filtered = runHistory.filter(item => {
+        if (filter === 'wrong') return !item.isCorrect;
+        if (filter === 'note') return Boolean(item.q.noteEgg);
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        list.innerHTML = `<div class="text-center text-xs font-mono text-slate-500 py-8">此篩選條件下沒有符合的紀錄。</div>`;
+        return;
+      }
+
+      list.innerHTML = filtered.map(item => `
+        <div class="rounded-lg border ${item.isCorrect ? 'border-emeraldTerm/35 bg-emeraldTerm/5' : 'border-crimsonTerm/40 bg-crimsonTerm/5'} p-3 space-y-1.5">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div class="flex items-center gap-2">
+              <span class="font-mono text-xs font-bold ${item.isCorrect ? 'text-emeraldGlow' : 'text-crimsonTerm'}">${item.isCorrect ? '✓ SAFE' : '✕ TRAP'}</span>
+              <span class="font-mono text-[11px] text-slate-400">${item.q.stage}</span>
+            </div>
+            <div class="flex gap-1 flex-wrap">
+              ${item.q.tags.map(t => `<span class="font-mono text-[10px] bg-slate-900 border border-slate-700 text-cyanTerm px-1.5 py-0.5 rounded">${t}</span>`).join('')}
+            </div>
+          </div>
+          <div class="text-xs sm:text-sm font-bold text-slate-100">${item.q.prompt}</div>
+          <div class="text-xs text-slate-300 leading-relaxed">${item.q.explain}</div>
+          ${item.q.noteEgg ? `<div class="text-[11px] text-amberGlow">📝 ${item.q.noteEgg}</div>` : ''}
+        </div>
+      `).join('');
+    }
+
+    function copyScoreSummary() {
+      const total = activeQuestions.length;
+      const accuracy = Math.round((correctCount / total) * 100);
+      const title = document.getElementById('res-title').textContent;
+      const timeText = document.getElementById('res-time').textContent;
+      const text = `【NTOU // 智財除錯檔案：大學生日常踩雷 RPG】\n課程：智慧財產權法概論(民主)｜授課教師：高樹人 老師\n評級：${title}\n戰績：答對 ${correctCount}/${total} (${accuracy}%)\n剩餘錢包：NT$ ${wallet.toLocaleString('en-US')}\n最高連對：x${maxCombo}｜完成時間：${timeText}`;
+
+      const temp = document.createElement('textarea');
+      temp.value = text;
+      document.body.appendChild(temp);
+      temp.select();
+      try {
+        document.execCommand('copy');
+        showToast('已複製本局戰績到剪貼簿！');
+      } catch (e) {
+        showToast('複製失敗，請手動選取畫面紀錄');
+      }
+      document.body.removeChild(temp);
+      playClick();
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('hidden');
+      setTimeout(() => t.classList.add('hidden'), 2200);
+    }
+
+    // =========================================================================
+    // 8. MODAL CONTROLS
+    // =========================================================================
+    function openModal(tab = 'intro') {
+      playClick();
+      document.getElementById('file-modal').classList.remove('hidden');
+      switchModalTab(tab);
+    }
+
+    function closeModal() {
+      document.getElementById('file-modal').classList.add('hidden');
+    }
+
+    function closeModalOnBackdrop(e) {
+      if (e.target.id === 'file-modal') closeModal();
+    }
+
+    function switchModalTab(tab) {
+      ['intro', 'reflection', 'topics'].forEach(t => {
+        document.getElementById(`mtab-${t}`).classList.toggle('hidden', t !== tab);
+      });
+      document.querySelectorAll('.modal-tab').forEach(btn => {
+        if (btn.dataset.mtab === tab) {
+          btn.className = 'modal-tab text-xs sm:text-sm font-bold pb-2.5 px-2 border-b-2 border-emeraldTerm text-emeraldGlow transition';
+        } else {
+          btn.className = 'modal-tab text-xs sm:text-sm font-bold pb-2.5 px-2 border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition';
+        }
+      });
+    }
+
+    // =========================================================================
+    // 9. KEYBOARD SHORTCUTS (Disabled while modal is open)
+    // =========================================================================
+    window.addEventListener('keydown', (e) => {
+      const modalOpen = !document.getElementById('file-modal').classList.contains('hidden');
+      if (e.key === 'Escape' && modalOpen) {
+        closeModal();
+        return;
+      }
+      if (modalOpen) return;
+
+      const quizVisible = !document.getElementById('quiz-screen').classList.contains('hidden');
+      if (!quizVisible) return;
+
+      const key = e.key.toLowerCase();
+      if (answered) {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          nextQuestion();
+        }
+        return;
+      }
+
+      const q = activeQuestions[currentIndex];
+      if (q.type === 'BINARY_JUDGE') {
+        if (key === 'a' || key === '1') handleAnswer('SAFE');
+        if (key === 'd' || key === '2') handleAnswer('TRAP');
+      } else if (q.type === 'COMPARE_PICK') {
+        if (key === 'a' || key === '1') handleAnswer('A');
+        if (key === 'd' || key === '2') handleAnswer('B');
+      } else if (q.type === 'MULTI_CHOICE' || q.type === 'SPOT_ERROR') {
+        if (['1', '2', '3', '4'].includes(key)) {
+          handleAnswer(parseInt(key, 10) - 1);
+        }
+      }
+    });
+  </script>
+</body>
+</html>
